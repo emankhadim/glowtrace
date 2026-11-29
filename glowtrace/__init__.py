@@ -4,7 +4,7 @@ from __future__ import annotations
 from .tracer import Tracer
 
 __all__ = ["Tracer", "instrument"]
-__version__ = "0.3.3"
+__version__ = "0.3.4"
 
 
 def instrument(endpoint: str | None = None, service_name: str | None = None, token: str | None = None):
