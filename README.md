@@ -132,4 +132,8 @@ cd web && npm install && npm test && npm run build
 
 `glowtrace/` holds the server, the span mapper and the tracer. `web/src/` holds the UI. The built `glowtrace/static/index.html` is committed and CI checks that it matches the source.
 
+## Contributing
+
+Traces from frameworks that render oddly, bug reports and PRs are welcome. See [CONTRIBUTING.md](https://github.com/emankhadim/glowtrace/blob/main/CONTRIBUTING.md) and the [good first issues](https://github.com/emankhadim/glowtrace/labels/good%20first%20issue).
+
 MIT License
