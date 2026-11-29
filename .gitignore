@@ -1,0 +1,10 @@
+*.egg-info/
+*.jsonl
+.DS_Store
+.env
+.venv*/
+__pycache__/
+build/
+dist/
+start.command
+node_modules/

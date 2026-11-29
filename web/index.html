@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--GLOWTRACE_CONFIG-->
+<title>Glowtrace — live multi-agent visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div id="top">
+  <div class="brand"><i></i>Glowtrace</div>
+  <div class="stat" style="--d:var(--run)"><i></i><b id="cRun">0</b> running</div>
+  <div class="stat" style="--d:var(--wait)"><i></i><b id="cWait">0</b> waiting</div>
+  <div class="stat" style="--d:var(--done)"><i></i><b id="cDone">0</b> done</div>
+  <div class="stat" style="--d:var(--err)"><i></i><b id="cErr">0</b> errors</div>
+  <div class="stat hide-m"><b id="cMsg">0</b> messages</div>
+  <div class="stat hide-m"><b id="cTok">0</b> tokens</div>
+  <div class="stat mono" id="clock">T+00:00</div>
+  <div class="sp"></div>
+  <div class="ctl">
+    <select class="btn" id="mode" title="Source">
+      <option value="demo">Demo run</option>
+      <option value="live">Live (WebSocket)</option>
+      <option value="trace">Replay trace file…</option>
+    </select>
+    <span id="liveBox"><input id="wsUrl" value="ws://localhost:4318/ws"><button class="btn" id="wsGo">Connect</button><span id="liveMsg"></span></span>
+    <button class="btn no-live" id="play">❚❚ Pause</button>
+    <button class="btn no-live" id="next" title="Apply the next event (pause first)">Next ▸</button>
+    <select class="btn no-live" id="speed" title="Playback speed">
+      <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <button class="btn" id="restart">↺ Restart</button>
+    <button class="btn live-only" id="replay" title="Replay what you just saw, slowly or step by step" style="display:none">⟲ Replay</button>
+    <button class="btn on" id="follow" title="Auto-scroll to new activity">Follow</button>
+    <button class="btn" id="copyTrace" title="Copy everything seen so far as JSONL">Copy trace</button>
+    <input type="file" id="file" accept=".jsonl,.json,.txt" hidden>
+  </div>
+</div>
+<div id="main">
+  <div id="left">
+    <div class="cap"><b>Session</b><span id="sessTitle">—</span>
+      <span class="legend">
+        <span style="--d:var(--run)"><i></i>step</span>
+        <span style="--d:var(--agent)"><i></i>agent</span>
+        <span style="--d:var(--llm)"><i></i>LLM call</span>
+        <span style="--d:var(--tool)"><i></i>tool call</span>
+        <span style="--d:var(--done)"><i></i>done</span>
+        <span style="--d:var(--err)"><i></i>error</span>
+      </span>
+    </div>
+    <div id="frame">
+      <div id="vp"><div id="sizer"><div id="stage"><svg id="edges"></svg><svg id="fx"></svg></div></div></div>
+      <div id="zoom"><button class="btn" data-z="-">−</button><button class="btn" data-z="fit">fit</button><button class="btn" data-z="+">+</button></div>
+    </div>
+  </div>
+  <div id="side"></div>
+</div>
+<div id="toast"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

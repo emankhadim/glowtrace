@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glowtrace"
+version = "0.3.3"
+description = "See your multi-agent LLM app as a live graph: which agent is running, what it sent, and what came back."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Eman Khadim"}]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Debuggers",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Framework :: AsyncIO",
+]
+keywords = ["agents", "llm", "opentelemetry", "observability", "tracing", "multi-agent", "visualization", "genai"]
+dependencies = ["aiohttp>=3.9", "opentelemetry-proto>=1.20", "websockets>=13"]
+
+
+[project.urls]
+Homepage = "https://github.com/emankhadim/glowtrace"
+Source = "https://github.com/emankhadim/glowtrace"
+Issues = "https://github.com/emankhadim/glowtrace/issues"
+
+[project.optional-dependencies]
+live = ["opentelemetry-sdk>=1.20"]
+
+[project.scripts]
+glowtrace = "glowtrace.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["glowtrace*"]
+
+[tool.setuptools.package-data]
+glowtrace = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
