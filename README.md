@@ -16,6 +16,7 @@ When three or four agents start passing work to each other, logs stop being enou
 - **Live graph:** agents, LLM calls and tool calls appear as they run; failures turn red
 - **Click any node** for the system prompt, messages, response, tool args and results, tokens and timing
 - **Readable by default:** framework internals like `RunnableSequence` and prompt templates are folded away
+- **Works with MCP clients you didn't write:** put `glowtrace mcp-proxy` in front of an MCP server to see the tool calls Copilot, Claude Desktop or Cursor make
 - **Works across frameworks** that use OpenInference, OpenTelemetry GenAI or OpenLLMetry spans (tested end to end with LangGraph so far)
 
 It's a debugging view for runs in progress. For stored history, evals and cost tracking, use it next to Phoenix or Langfuse rather than instead of them.
@@ -40,6 +41,35 @@ OTLP exporters only send a span when it ends, so by default a node appears once 
 import glowtrace
 glowtrace.instrument()
 ```
+
+## Watch an MCP client's tool calls
+
+Copilot, Claude Desktop and Cursor don't export traces, but they all start MCP servers from a config file. `glowtrace mcp-proxy` goes in front of the server command there: it starts the real server, passes every message through unchanged, and sends one span per tool call to `glowtrace serve`.
+
+Before:
+
+```json
+"files": {
+  "command": "npx",
+  "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/demo"]
+}
+```
+
+After:
+
+```json
+"files": {
+  "command": "glowtrace",
+  "args": ["mcp-proxy", "--name", "files", "--",
+           "npx", "-y", "@modelcontextprotocol/server-filesystem", "/path/to/demo"]
+}
+```
+
+Run `glowtrace serve` and use the client as usual. Each tool call shows up with its arguments, result and duration; tool errors turn red. If glowtrace isn't running, the proxy still forwards everything and only drops the spans.
+
+Tool arguments and results can contain your data. `--no-args` and `--no-results` leave them out, and `--max-chars` (default 4000) cuts long values. `--endpoint` sends the spans to any other OTLP/HTTP backend instead.
+
+I have tested this with the official MCP Python SDK client and server over stdio. MCP servers that use HTTP transports aren't supported yet.
 
 ## What it reads
 
@@ -112,6 +142,7 @@ python examples/fake_run.py          # scripted events, no LLM
 - History is kept in memory only (the last 20,000 events) and is gone when the server stops. glowtrace is not a replacement for Phoenix or Langfuse if you need stored traces, evals or cost tracking.
 - One process, no auth beyond an optional write token (`--token`). Without the token anyone who can reach the port can send data.
 - Large runs with hundreds of nodes get crowded on screen.
+- `mcp-proxy` handles stdio MCP servers only, and records `tools/call` requests (not resources or prompts).
 
 ## How it works
 
