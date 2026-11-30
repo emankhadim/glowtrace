@@ -107,6 +107,10 @@ python examples/real_agents.py       # plain Python agents with the native trace
 python examples/fake_run.py          # scripted events, no LLM
 ```
 
+### Node.js (no model or npm dependencies)
+
+With Node.js 22 or newer, start `glowtrace serve` and open `http://localhost:4318`. In another terminal, run `node examples/websocket_run.mjs` from the repository root. The synthetic session, agent and tool call appear in the live graph; no API key is needed for the default local server. The example uses the built-in WebSocket client and respects `GLOWTRACE_URL` if you run the hub at a different address.
+
 ## Limitations
 
 - History is kept in memory only (the last 20,000 events) and is gone when the server stops. glowtrace is not a replacement for Phoenix or Langfuse if you need stored traces, evals or cost tracking.
