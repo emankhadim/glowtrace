@@ -2,7 +2,7 @@ name: pages
 on:
   push: {branches: [main]}
   workflow_dispatch:
-permissions: {contents: read, pages: write, id-token: write}
+permissions: {contents: read, pages: write, id-token: write, actions: read}
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mkdir site && cp glowtrace/static/index.html site/
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with: {path: site}
       - id: d
         uses: actions/deploy-pages@v4

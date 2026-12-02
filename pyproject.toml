@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "glowtrace"
-version = "0.4.1"
+version = "0.4.2"
 description = "See your multi-agent LLM app as a live graph: which agent is running, what it sent, and what came back."
 readme = "README.md"
 requires-python = ">=3.10"
