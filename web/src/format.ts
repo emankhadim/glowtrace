@@ -27,3 +27,33 @@ export const fmtTok = (n: number | undefined): string => ((n ?? 0) >= 1000 ? ((n
 
 /** Strings stay as-is, everything else is pretty JSON. */
 export const asText = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+
+const SQL_HINT = /\b(select|insert|update|delete|merge|with)\b/i;
+const NAME = String.raw`[\x60"\[]?[\w$]+[\x60"\]]?`;
+const TABLE_RE = new RegExp(String.raw`\b(?:from|join|into|update)\s+((?:${NAME}\.){0,2}${NAME})`, "gi");
+const NOT_TABLES = new Set(["select", "lateral", "unnest", "table", "values", "dual"]);
+
+/**
+ * Tables an SQL statement reads or writes (FROM / JOIN / INTO / UPDATE), in order,
+ * without CTE names. Works on raw SQL or on tool arguments that contain it.
+ */
+export function sqlTables(v: unknown): string[] {
+  if (v == null) return [];
+  const text = asText(v).replace(/\\[ntr]/g, " "); // SQL inside JSON keeps "\n" escapes
+  if (!SQL_HINT.test(text)) return [];
+  const ctes = new Set([...text.matchAll(/\b([\w$]+)\s+as\s*\(/gi)].map((m) => m[1].toLowerCase()));
+  const out: string[] = [];
+  for (const m of text.matchAll(TABLE_RE)) {
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 40), m.index);
+    if (/\b(extract|trim|substring|position|overlay)\s*\([^()]*$/i.test(before)) continue; // EXTRACT(year FROM d)
+    const t = m[1].replace(/[\x60"\[\]]/g, "");
+    if (NOT_TABLES.has(t.toLowerCase()) || ctes.has(t.toLowerCase()) || out.includes(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+/** "orders, parts +2" */
+export function tableList(tables: string[], n = 2): string {
+  return tables.slice(0, n).join(", ") + (tables.length > n ? ` +${tables.length - n}` : "");
+}

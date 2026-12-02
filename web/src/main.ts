@@ -1,5 +1,5 @@
 import { DEMO } from "./demo";
-import { fmtDur, fmtT, fmtTok, snip } from "./format";
+import { esc, fmtDur, fmtT, fmtTok, snip } from "./format";
 import { GraphView } from "./graph";
 import { Panel } from "./panel";
 import { LiveSource, parseTrace } from "./sources";
@@ -35,6 +35,7 @@ class App {
   traceBase = 0; // epoch ms start_ts/end_ts refer to in replays
   recorded: GlowEvent[] = []; // every event seen, with `t` = session-clock seconds
   dirty = true;
+  private runSig = "";
   /** live mode runs on the wall clock */
   get liveLike(): boolean {
     return this.mode === "live";
@@ -143,7 +144,9 @@ class App {
 
   private renderChrome(): void {
     const c = { running: 0, waiting: 0, done: 0, error: 0 };
-    for (const n of this.store.nodes.values()) if (n.kind !== "session" && n.title !== "…") c[n.status]++;
+    const vis = this.store.visible();
+    for (const n of this.store.nodes.values())
+      if (n.kind !== "session" && n.title !== "…" && (!vis || vis.has(n.id))) c[n.status]++;
     $("#cRun").textContent = String(c.running);
     $("#cWait").textContent = String(c.waiting);
     $("#cDone").textContent = String(c.done);
@@ -152,12 +155,30 @@ class App {
     $("#cTok").textContent = fmtTok(this.store.totalTokens());
     $("#replay").style.display = this.liveLike && this.recorded.length ? "" : "none";
     document.body.dataset.mode = this.mode;
-    const root = this.store.get(this.store.root);
-    if (root) {
-      const many = this.store.roots.length > 1 ? `${this.store.roots.length} sessions · latest: ` : "";
-      const label = root.input ? snip(root.input, 90) : root.title;
-      $("#sessTitle").textContent = many + label;
-    }
+    const root = this.store.get(this.store.shown());
+    if (root) $("#sessTitle").textContent = root.input ? snip(root.input, 90) : root.title;
+    this.renderRuns();
+  }
+
+  /** The run picker: one entry per session, newest first; "" follows the latest. */
+  private renderRuns(): void {
+    const pick = $<HTMLSelectElement>("#runPick");
+    const roots = this.store.roots;
+    const sig = roots.map((r) => {
+      const n = this.store.get(r);
+      return `${r}:${n?.status}:${n?.title}:${n?.input ? snip(n.input, 50) : ""}`;
+    }).join("|") + "|" + this.store.view;
+    if (sig === this.runSig) return;
+    this.runSig = sig;
+    pick.style.display = roots.length > 1 ? "" : "none";
+    const label = (r: string, i: number) => {
+      const n = this.store.get(r);
+      const icon = n?.status === "error" ? "✕" : n?.status === "running" ? "●" : "✓";
+      return `${icon} #${i + 1} · ${snip(n?.input || n?.title || r, 52)}`;
+    };
+    const opts = roots.map((r, i) => `<option value="${esc(r)}">${esc(label(r, i))}</option>`).reverse();
+    pick.innerHTML = `<option value="">Latest run (${roots.length} total)</option>` + opts.join("");
+    pick.value = this.store.view ?? "";
   }
 
   // ------------------------------------------------------------------ controls
@@ -263,6 +284,14 @@ class App {
       if (f) void this.loadTrace(f);
       else mode.value = this.mode;
       file.value = "";
+    };
+    const runPick = $<HTMLSelectElement>("#runPick");
+    runPick.onchange = () => {
+      this.store.view = runPick.value || null;
+      this.store.pinned = null;
+      this.panel.invalidate();
+      this.graph.vp.scrollTo({ top: 0, left: 0 });
+      this.dirty = true;
     };
     $("#wsGo").onclick = () => this.live.connect($<HTMLInputElement>("#wsUrl").value.trim());
     this.graph.vp.addEventListener("click", (e) => {

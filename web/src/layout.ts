@@ -39,7 +39,8 @@ export function layout(store: Store): Size {
     if (depth === 1) row += 0.35;
   };
 
-  for (const rid of store.roots) {
+  const shown = store.shown();
+  for (const rid of shown ? [shown] : store.roots) {
     const start = row;
     place(rid, 0);
     if (row - start < 2.4) row = start + 2.4; // room for the session circle
