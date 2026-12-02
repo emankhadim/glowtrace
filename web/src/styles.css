@@ -148,3 +148,6 @@ body{display:flex;flex-direction:column}
   #liveBox input{flex:1;width:auto;min-width:0}
   #follow,#copyTrace,.stat:has(#cWait),.stat:has(#cErr),#clock{display:none}
 }
+
+.run-pick{color:var(--mute);text-transform:none;letter-spacing:0;font-size:12px;max-width:340px;padding:4px 8px}
+.chip.tbl{cursor:default;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}

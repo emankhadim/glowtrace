@@ -17,6 +17,8 @@ export class Store {
   roots: string[] = [];
   root: string | null = null;
   pinned: Pin = null;
+  /** the run (session id) the graph shows; null = always the latest one */
+  view: string | null = null;
   /** newest node worth scrolling to (consumed by the view) */
   last: string | null = null;
 
@@ -56,7 +58,19 @@ export class Store {
     this.roots = [];
     this.root = null;
     this.pinned = null;
+    this.view = null;
     this.last = null;
+  }
+
+  /** Session id of the run on screen: the picked one, else the latest. */
+  shown(): string | null {
+    return this.view && this.nodes.has(this.view) ? this.view : this.root;
+  }
+
+  /** Ids of every node in the run on screen (null = no session yet, show all). */
+  visible(): Set<string> | null {
+    const r = this.get(this.shown());
+    return r ? new Set(this.walk(r).map((n) => n.id)) : null;
   }
 
   get(id: string | null | undefined): GNode | undefined {
@@ -146,6 +160,7 @@ export class Store {
     }
     this.nodes.delete(id);
     this.roots = this.roots.filter((r) => r !== id);
+    if (this.view === id) this.view = null;
     if (this.pinned && "node" in this.pinned && this.pinned.node === id) this.pinned = null;
     this.onRemove?.(n);
   }

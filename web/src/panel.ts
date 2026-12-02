@@ -1,4 +1,4 @@
-import { asText, esc, fmtT, fmtTok } from "./format";
+import { asText, esc, fmtT, fmtTok, sqlTables } from "./format";
 import type { Store } from "./store";
 import { KCOL, dotColor } from "./theme";
 import type { GNode, Mode, Pin } from "./types";
@@ -139,10 +139,14 @@ export class Panel {
       return c ? `<span class="chip" data-pin="${esc(id)}" style="--d:${dotColor(c)}"><i></i>${esc(c.title)}</span>` : "";
     }).join("");
 
+    const tables = n.kind === "tool" ? sqlTables(n.args ?? n.input) : [];
+    const tableChips = tables.map((t) => `<span class="chip tbl" title="${esc(t)}">⊞ ${esc(t)}</span>`).join("");
+
     const hasIO = n.system || n.input || n.args || n.output || n.result;
     return `<div class="pbox"><div class="ph"><span>Pinned · ${n.kind}</span><button class="x" data-act="unpin">✕ back to live</button></div>
       <div class="ptitle"><span class="dot" style="--d:${dotColor(n)}"></span><span>${esc(n.title)}</span><span class="spill" style="--d:${dotColor(n)}">${n.status}</span></div>
       <div class="kv">${kv}</div>
+      ${tables.length ? `<h4>Tables (${tables.length})${tables.length > 1 ? " · joined" : ""}</h4><div>${tableChips}</div>` : ""}
       ${hasIO ? "<h4>Prompts & I/O</h4>" : ""}
       ${section("sys", "System prompt", n.system)}
       ${section("in", n.kind === "session" ? "User request" : n.kind === "llm" ? "Prompt messages" : "Task / input prompt", n.input)}

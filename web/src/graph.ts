@@ -1,4 +1,4 @@
-import { esc, fmtTok, snip } from "./format";
+import { esc, fmtTok, snip, sqlTables, tableList } from "./format";
 import { bezier, inAnchor, outAnchor } from "./geometry";
 import { layout, type Size } from "./layout";
 import { particle } from "./particles";
@@ -24,6 +24,8 @@ export class GraphView {
 
   zoom = 1;
   follow = true;
+  /** nodes of the run on screen (null = all) */
+  private vis: Set<string> | null = null;
 
   constructor(
     private readonly store: Store,
@@ -56,8 +58,13 @@ export class GraphView {
     this.stage.style.transform = `scale(${this.zoom})`;
     this.sizer.style.width = dim.w * this.zoom + "px";
     this.sizer.style.height = dim.h * this.zoom + "px";
-    for (const n of this.store.nodes.values()) this.renderNode(n);
+    this.vis = this.store.visible();
+    for (const n of this.store.nodes.values()) {
+      if (this.shows(n.id)) this.renderNode(n);
+      else this.els.get(n.id)?.style.setProperty("display", "none");
+    }
     for (const rid of this.store.roots) {
+      if (!this.shows(rid)) continue;
       // session circles summarise their subtree, so always refresh them
       const r = this.store.nodes.get(rid);
       if (r) {
@@ -67,6 +74,10 @@ export class GraphView {
     }
     this.renderEdges(dim);
     this.followLatest();
+  }
+
+  private shows(id: string): boolean {
+    return !this.vis || this.vis.has(id);
   }
 
   /** Refresh the ticking "running for" labels. */
@@ -80,7 +91,7 @@ export class GraphView {
   animate(m: Msg, speed: number): void {
     const a = this.store.nodes.get(m.from);
     const b = this.store.nodes.get(m.to);
-    if (!a || !b) return;
+    if (!a || !b || !this.shows(a.id) || !this.shows(b.id)) return;
     requestAnimationFrame(() =>
       particle(this.fx, a, b, speed, () => {
         const el = this.els.get(b.id);
@@ -108,6 +119,7 @@ export class GraphView {
     const pinned = this.store.pinned !== null && "node" in this.store.pinned && this.store.pinned.node === n.id;
     el.className = `nd ${n.kind === "session" ? "root" : "card"} k-${n.kind} s-${n.status}${pinned ? " pinned" : ""}${n.fresh ? " enter" : ""}`;
     n.fresh = false;
+    el.style.display = "";
     el.style.setProperty("--c", borderColor(n));
     el.style.setProperty("--d", dotColor(n));
     el.style.left = n.x + "px";
@@ -132,7 +144,9 @@ export class GraphView {
       const idx = p ? (p.kids.length ? p.kids : p.children).indexOf(n.id) + 1 : 0;
       lead = `<span class="num">${idx || ""}</span>`;
     }
+    const tables = n.kind === "tool" ? sqlTables(n.args ?? n.input) : [];
     const sub = [
+      tables.length ? `⊞ ${esc(tableList(tables))}` : null,
       n.kind === "agent" && n.model ? esc(n.model) : null,
       n.status,
       n.startedAt != null ? timer : null,
@@ -146,7 +160,7 @@ export class GraphView {
     let g = "";
     for (const n of this.store.nodes.values()) {
       const p = this.store.get(n.parent);
-      if (!p) continue;
+      if (!p || !this.shows(n.id)) continue;
       const d = bezier(outAnchor(p), inAnchor(n));
       const c = edgeColor(n);
       const cls = n.status === "running" ? "flow" : n.status === "waiting" ? "wait" : n.status === "done" ? "done" : "";
@@ -164,7 +178,7 @@ export class GraphView {
     if (!this.follow || !this.store.last) return;
     const n = this.store.nodes.get(this.store.last);
     this.store.last = null;
-    if (!n) return;
+    if (!n || !this.shows(n.id)) return;
     const y = n.cy * this.zoom;
     const x = n.x * this.zoom;
     const vp = this.vp;
