@@ -301,11 +301,19 @@ def details(s: Span, kind: str) -> dict[str, Any]:
     model = _first(a, "gen_ai.response.model", "gen_ai.request.model", "llm.model_name")
     if model:
         d["model"] = str(model)
-    tokens = (_num(_first(a, "gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens", "llm.token_count.prompt"))
-              + _num(_first(a, "gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens", "llm.token_count.completion")))
-    tokens = tokens or _num(_first(a, "llm.token_count.total", "llm.usage.total_tokens"))
+    t_in = _num(_first(a, "gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens", "llm.token_count.prompt"))
+    t_out = _num(_first(a, "gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens", "llm.token_count.completion"))
+    tokens = (t_in + t_out) or _num(_first(a, "llm.token_count.total", "llm.usage.total_tokens"))
     if tokens:
         d["tokens"] = tokens
+    if t_in or t_out:
+        d["tokens_in"], d["tokens_out"] = t_in, t_out
+    cost = _first(a, "gen_ai.usage.cost", "llm.cost.total", "glowtrace.cost")
+    if cost is not None:
+        try:
+            d["cost"] = round(float(cost), 6)
+        except (TypeError, ValueError):
+            pass
 
     ins = _messages(a, s.events, "input")
     system = _first(a, "gen_ai.system_instructions")

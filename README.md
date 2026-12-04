@@ -17,9 +17,11 @@ When three or four agents start passing work to each other, logs stop being enou
 - **Click any node** for the system prompt, messages, response, tool args and results, tokens and timing
 - **Readable by default:** framework internals like `RunnableSequence` and prompt templates are folded away
 - **Works with MCP clients you didn't write:** put `glowtrace mcp-proxy` in front of an MCP server to see the tool calls Copilot, Claude Desktop or Cursor make
+- **Explains failures:** `glowtrace explain` (or the *Explain this run* button) points at the step that broke, why, and what to try
+- **Tokens and cost per step:** see input/output tokens on every call, and cost once you give it your prices
 - **Works across frameworks** that use OpenInference, OpenTelemetry GenAI or OpenLLMetry spans (tested end to end with LangGraph so far)
 
-It's a debugging view for runs in progress. For stored history, evals and cost tracking, use it next to Phoenix or Langfuse rather than instead of them.
+It's a debugging view for runs in progress. For stored history, evals and long-term cost reports, use it next to Phoenix or Langfuse rather than instead of them.
 
 ## Install and run
 
@@ -70,6 +72,41 @@ Run `glowtrace serve` and use the client as usual. Each tool call shows up with 
 Tool arguments and results can contain your data. `--no-args` and `--no-results` leave them out, and `--max-chars` (default 4000) cuts long values. `--endpoint` sends the spans to any other OTLP/HTTP backend instead.
 
 I have tested this with the official MCP Python SDK client and server over stdio. MCP servers that use HTTP transports aren't supported yet.
+
+## Why did it fail? Where did the tokens go?
+
+```bash
+python examples/failing_run.py                                  # a scripted run that goes wrong, no API key
+glowtrace explain failing_trace.jsonl
+```
+
+```
+Revenue analyst — error  (4.3s · 13,462 tokens · $0.0365)
+
+Failed at sql_analyst › run_sql: it asked for something that doesn't exist (3×).
+
+✗ tool 'run_sql' asked for something that doesn't exist (3×): RuntimeError: SQL compilation error: Object 'SALES_2026' does not exist or not authorized.
+  it was called with: {"sql": "SELECT product, SUM(amount) FROM sales_2026 WHERE quarter = 3 GROUP BY product"}
+  fix:   The agent referenced a table, file, tool or id that isn't there — often a guessed name. …
+
+! tool 'web_search' returned nothing ([])
+  fix:   The run kept going without this data and 'writer' still wrote an answer — check it doesn't invent values.
+
+! 'run_sql' was called 3× with the same arguments
+· most expensive step: 'writer' used 10,210 tokens, $0.0286 (78% of the run)
+```
+
+The checks are plain rules, no model involved: the deepest failing step is the cause (parents that failed because of it are marked as such), identical failures are grouped, and it flags empty tool results that later steps answered anyway, repeated identical tool calls, steps that never finished, and the slowest and most expensive step. The exit code is 1 for a failed run, so it also works in CI.
+
+Add `--llm` for a short plain-language explanation from any OpenAI-compatible model (`GLOWTRACE_LLM_URL`, `GLOWTRACE_LLM_MODEL`, `GLOWTRACE_LLM_KEY`; a local model through Ollama works). Under `glowtrace serve`, pin a run or a failed node and press **Explain this run**.
+
+**Cost.** glowtrace doesn't ship a price list, since prices change and differ per contract. Put yours in a JSON file (USD per 1M tokens, see `examples/prices.json`) and pass `--prices` to `serve`, `explain` or `cost`:
+
+```bash
+glowtrace cost failing_trace.jsonl --prices examples/prices.json   # tokens and cost per step, most expensive first
+```
+
+The native tracer takes `a.tokens_in` / `a.tokens_out`; OpenTelemetry spans are read from `gen_ai.usage.*` / `llm.token_count.*`, and a cost already on the span (`gen_ai.usage.cost`) is kept.
 
 ## What it reads
 
@@ -135,6 +172,7 @@ python examples/test_supervisor.py   # langgraph-supervisor quickstart
 python examples/langgraph_team.py    # small LangGraph team
 python examples/real_agents.py       # plain Python agents with the native tracer
 python examples/fake_run.py          # scripted events, no LLM
+python examples/failing_run.py       # a run that fails, for `glowtrace explain` / `glowtrace cost`
 ```
 
 ### Node.js (no model or npm dependencies)
@@ -146,6 +184,8 @@ With Node.js 22 or newer, start `glowtrace serve` and open `http://localhost:431
 - History is kept in memory only (the last 20,000 events) and is gone when the server stops. glowtrace is not a replacement for Phoenix or Langfuse if you need stored traces, evals or cost tracking.
 - One process, no auth beyond an optional write token (`--token`). Without the token anyone who can reach the port can send data.
 - Large runs with hundreds of nodes get crowded on screen.
+- The *Explain this run* button needs `glowtrace serve`; for a recorded file use `glowtrace explain`.
+- Token totals add up every node, so a framework that reports usage on both an agent span and its LLM spans is counted twice.
 - `mcp-proxy` handles stdio MCP servers only, and records `tools/call` requests (not resources or prompts).
 
 ## How it works

@@ -8,7 +8,8 @@
             tr.message("orch", "ret", task)
             with tr.tool("t1", "sql_query", parent="ret", args=sql) as t:
                 t.result = run_sql(sql)
-            a.output, a.tokens = answer, usage
+            a.output = answer
+            a.tokens_in, a.tokens_out = usage.prompt_tokens, usage.completion_tokens  # cost via --prices
 
 Every event is also appended to `trace_file` (JSONL), which the UI can
 replay with "Replay trace file…" — handy for a GitHub demo GIF.
@@ -36,6 +37,10 @@ class _Span:
         self.output: Any = None
         self.result: Any = None
         self.tokens: int | None = None
+        self.tokens_in: int | None = None
+        self.tokens_out: int | None = None
+        self.cost: float | None = None
+        self.model: str | None = None
         self.note: str | None = None
 
 
@@ -98,10 +103,19 @@ class Tracer:
         try:
             yield span
         except Exception as e:
-            self.update(id, status="error", note=type(e).__name__, result=str(e))
+            # tokens spent before the failure still count
+            self.update(id, status="error", note=type(e).__name__, result=str(e), **self._usage(span))
             raise
         else:
-            self.update(id, status="done", output=span.output, result=span.result, tokens=span.tokens, note=span.note)
+            self.update(id, status="done", output=span.output, result=span.result, note=span.note, **self._usage(span))
+
+    @staticmethod
+    def _usage(span: _Span) -> dict:
+        tokens = span.tokens
+        if tokens is None and (span.tokens_in or span.tokens_out):
+            tokens = (span.tokens_in or 0) + (span.tokens_out or 0)
+        return {"tokens": tokens, "tokens_in": span.tokens_in, "tokens_out": span.tokens_out,
+                "cost": span.cost, "model": span.model}
 
     def step(self, id, title, parent=None, **f):
         return self._span(id, "step", title, parent, **f)

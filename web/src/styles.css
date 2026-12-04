@@ -151,3 +151,14 @@ body{display:flex;flex-direction:column}
 
 .run-pick{color:var(--mute);text-transform:none;letter-spacing:0;font-size:12px;max-width:340px;padding:4px 8px}
 .chip.tbl{cursor:default;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* diagnosis (glowtrace explain) */
+.dsum{font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:9px;margin:0 0 8px;border:1px solid rgba(120,150,255,.2);background:rgba(8,12,34,.45)}
+.dsum.error{border-color:var(--err)}
+.fnd{display:flex;gap:8px;font-size:12px;line-height:1.45;padding:7px 8px;border-radius:8px;cursor:pointer;margin-bottom:4px}
+.fnd:hover{background:rgba(40,52,110,.35)}
+.fnd .fi-ic{width:14px;flex:none;text-align:center;font-weight:700}
+.fnd.error .fi-ic{color:var(--err)}.fnd.warning .fi-ic{color:#fbbf24}.fnd.info .fi-ic{color:var(--dim)}
+.fnd .fix{color:var(--mute);margin-top:3px}
+.sm2{font-size:11px;color:var(--mute);word-break:break-word}
+pre.llm{white-space:pre-wrap}

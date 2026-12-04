@@ -2,7 +2,8 @@ import { snip } from "./format";
 import { KCOL, dotColor } from "./theme";
 import type { FeedItem, GNode, GlowEvent, Msg, NodeEvent, NodeFields, Pin, UpdateEvent } from "./types";
 
-const COPY_FIELDS = ["title", "role", "model", "system", "input", "output", "args", "result", "note", "attrs"] as const;
+const COPY_FIELDS = ["title", "role", "model", "system", "input", "output", "args", "result", "note", "attrs",
+  "tokens_in", "tokens_out", "cost"] as const;
 const FEED_MAX = 200;
 
 /**
@@ -96,6 +97,23 @@ export class Store {
     for (const n of this.nodes.values()) t += n.tokens || 0;
     for (const m of this.msgs) t += m.tokens || 0;
     return t;
+  }
+
+  /** Summed cost (USD) of a run's steps, or null when nothing in it was priced. */
+  runCost(sessionId: string | null): number | null {
+    const r = this.get(sessionId);
+    let total: number | null = null;
+    for (const n of r ? this.walk(r) : this.nodes.values()) {
+      if (n.kind !== "session" && n.cost != null) total = (total ?? 0) + n.cost;
+    }
+    return total;
+  }
+
+  /** The session a node belongs to. */
+  sessionOf(n: GNode): GNode | undefined {
+    let cur: GNode | undefined = n;
+    for (let i = 0; cur && cur.kind !== "session" && i < 100; i++) cur = this.get(cur.parent);
+    return cur?.kind === "session" ? cur : undefined;
   }
 
   // ------------------------------------------------------------------ events

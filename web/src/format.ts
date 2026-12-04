@@ -23,6 +23,10 @@ export function fmtT(ms: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** $0.0042 · $1.25 */
+export const fmtUsd = (c: number | null | undefined): string =>
+  c == null ? "—" : c < 1 ? "$" + c.toFixed(4) : "$" + c.toFixed(2);
+
 export const fmtTok = (n: number | undefined): string => ((n ?? 0) >= 1000 ? ((n ?? 0) / 1000).toFixed(1) + "k" : String(n || 0));
 
 /** Strings stay as-is, everything else is pretty JSON. */
