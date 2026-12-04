@@ -29,6 +29,10 @@ export interface NodeFields {
   note?: string | null;
   attrs?: Record<string, unknown>;
   tokens?: number;
+  tokens_in?: number;
+  tokens_out?: number;
+  /** USD, when the server knows prices (`glowtrace serve --prices`) or the span carried one */
+  cost?: number;
 }
 
 export interface NodeEvent extends Timing, NodeFields {

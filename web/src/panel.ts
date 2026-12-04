@@ -1,4 +1,5 @@
-import { asText, esc, fmtT, fmtTok, sqlTables } from "./format";
+import { type ExplainState, explainView, fetchExplain } from "./explain";
+import { asText, esc, fmtT, fmtTok, fmtUsd, sqlTables } from "./format";
 import type { Store } from "./store";
 import { KCOL, dotColor } from "./theme";
 import type { GNode, Mode, Pin } from "./types";
@@ -14,6 +15,7 @@ const OPEN_BY_DEFAULT: SectionKey[] = ["sys", "in", "args", "res"];
 export class Panel {
   private key = "";
   private lastFeedLen = 0;
+  private explained: ExplainState | null = null;
 
   constructor(
     private readonly el: HTMLElement,
@@ -23,6 +25,8 @@ export class Panel {
       elapsed: (n: GNode) => string;
       pin: (p: Pin) => void;
       copy: (text: string) => void;
+      /** base URL of the server API (`/api` under `glowtrace serve`), null when there is none */
+      api: () => string | null;
     },
   ) {
     el.addEventListener("click", (e) => {
@@ -32,6 +36,7 @@ export class Panel {
         e.preventDefault();
         this.copySection(t.dataset.copy);
       } else if (t.dataset.act === "unpin") ctx.pin(null);
+      else if (t.dataset.act === "explain" || t.dataset.act === "explain-llm") void this.explain(t.dataset.act === "explain-llm");
       else if (t.dataset.pin != null) ctx.pin({ node: t.dataset.pin });
       else if (t.dataset.msg != null) ctx.pin({ msg: Number(t.dataset.msg) });
     });
@@ -62,7 +67,9 @@ export class Panel {
     if (!p) return "f" + this.store.feed.length;
     if ("node" in p) {
       const n = this.store.nodes.get(p.node);
-      return n ? `n${n.id}:${n.v}:${n.msgs.length}:${n.children.length}` : "f" + this.store.feed.length;
+      const e = this.explained;
+      const es = e ? `${e.sid}:${e.state}:${e.state === "done" ? !!e.report.llm : ""}` : "";
+      return n ? `n${n.id}:${n.v}:${n.msgs.length}:${n.children.length}:${es}` : "f" + this.store.feed.length;
     }
     return "m" + p.msg;
   }
@@ -112,7 +119,11 @@ export class Panel {
     if (n.model) rows.push(["Model", `<span class="mono">${esc(n.model)}</span>`]);
     rows.push(["Started", n.startedAt != null ? `<span class="mono">T+${fmtT(n.startedAt)}</span>` : "—"]);
     rows.push([n.endedAt != null ? "Took" : "Running for", `<span class="el" data-id="${esc(n.id)}">${this.ctx.elapsed(n) || "—"}</span>`]);
-    rows.push(["Tokens", n.kind === "session" ? fmtTok(this.store.totalTokens()) + " (all)" : String(n.tokens || "—")]);
+    const split = n.tokens_in != null || n.tokens_out != null
+      ? ` <span class="sm2">(in ${(n.tokens_in ?? 0).toLocaleString()} · out ${(n.tokens_out ?? 0).toLocaleString()})</span>` : "";
+    rows.push(["Tokens", n.kind === "session" ? fmtTok(this.store.totalTokens()) + " (all)" : n.tokens ? n.tokens.toLocaleString() + split : "—"]);
+    const cost = n.kind === "session" ? this.store.runCost(n.id) : n.cost ?? null;
+    if (cost != null) rows.push(["Cost", fmtUsd(cost) + (n.kind === "session" ? " (run)" : "")]);
     if (par) rows.push(["Parent", `<span class="link" data-pin="${esc(par.id)}">${esc(par.title)}</span>`]);
     if (n.note) rows.push(["Note", esc(n.note)]);
     rows.push(["ID", `<span class="mono">${esc(n.id)}</span>`]);
@@ -143,9 +154,12 @@ export class Panel {
     const tableChips = tables.map((t) => `<span class="chip tbl" title="${esc(t)}">⊞ ${esc(t)}</span>`).join("");
 
     const hasIO = n.system || n.input || n.args || n.output || n.result;
+    const run = n.kind === "session" ? n : n.status === "error" ? this.store.sessionOf(n) : undefined;
+    const diag = run && run.status !== "running" ? explainView(this.explained, run.id, this.ctx.api() != null) : "";
     return `<div class="pbox"><div class="ph"><span>Pinned · ${n.kind}</span><button class="x" data-act="unpin">✕ back to live</button></div>
       <div class="ptitle"><span class="dot" style="--d:${dotColor(n)}"></span><span>${esc(n.title)}</span><span class="spill" style="--d:${dotColor(n)}">${n.status}</span></div>
       <div class="kv">${kv}</div>
+      ${diag}
       ${tables.length ? `<h4>Tables (${tables.length})${tables.length > 1 ? " · joined" : ""}</h4><div>${tableChips}</div>` : ""}
       ${hasIO ? "<h4>Prompts & I/O</h4>" : ""}
       ${section("sys", "System prompt", n.system)}
@@ -155,6 +169,23 @@ export class Panel {
       ${n.attrs ? `<h4>Span attributes</h4>${section("attrs", `${Object.keys(n.attrs).length} attributes`, n.attrs)}` : ""}
       ${msgs ? `<h4>Messages (${n.msgs.length})</h4>${msgs}` : ""}
       ${kids ? `<h4>${n.kind === "agent" ? "Calls" : "Children"} (${n.children.length})</h4><div>${kids}</div>` : ""}</div>`;
+  }
+
+  private async explain(llm: boolean): Promise<void> {
+    const api = this.ctx.api();
+    const p = this.store.pinned;
+    const n = p && "node" in p ? this.store.nodes.get(p.node) : undefined;
+    const run = n && (n.kind === "session" ? n : this.store.sessionOf(n));
+    if (!api || !run) return;
+    const sid = run.id;
+    this.explained = { sid, state: "loading", llm };
+    this.render();
+    try {
+      this.explained = { sid, state: "done", report: await fetchExplain(api, sid, llm) };
+    } catch (err) {
+      this.explained = { sid, state: "failed", error: err instanceof Error ? err.message : String(err) };
+    }
+    this.render();
   }
 
   private copySection(k: string): void {

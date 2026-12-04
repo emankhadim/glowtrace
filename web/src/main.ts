@@ -10,6 +10,8 @@ declare global {
   interface Window {
     /** injected by `glowtrace serve`: path of its event stream → start live */
     GLOWTRACE_WS?: string;
+    /** set by `glowtrace serve`: where /api/explain lives */
+    GLOWTRACE_API?: string;
   }
 }
 
@@ -53,6 +55,8 @@ class App {
       elapsed,
       pin: (p) => this.pin(p),
       copy: (t) => copy(t),
+      // the explainer runs on the server, so it is there only for live runs under `glowtrace serve`
+      api: () => (this.mode === "live" && window.GLOWTRACE_API ? window.GLOWTRACE_API : null),
     });
     this.live = new LiveSource({
       onStatus: (t) => ($("#liveMsg").textContent = t),
